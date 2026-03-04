@@ -1,0 +1,653 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>미로 탈출 랭킹</title>
+  <style>
+    :root{
+      --bg:#0b1220;
+      --card:#0f1a2e;
+      --line:rgba(255,255,255,.08);
+      --text:#e6edf7;
+      --muted:rgba(230,237,247,.65);
+      --accent:rgba(122,162,255,.22);
+      --good:rgba(124,255,178,.95);
+      --bad:rgba(255,124,124,.95);
+      --shadow: 0 14px 40px rgba(0,0,0,.35);
+      --radius:16px;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans KR", Arial;
+      background:
+        radial-gradient(1200px 700px at 30% 20%, rgba(122,162,255,.18), transparent 60%),
+        radial-gradient(900px 600px at 70% 70%, rgba(124,255,178,.10), transparent 55%),
+        var(--bg);
+      color:var(--text);
+      min-height:100vh;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:18px;
+    }
+    .wrap{
+      width:min(980px, 100%);
+      display:grid;
+      grid-template-columns: 1fr 320px;
+      gap:16px;
+    }
+    .card{
+      background: linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,.02));
+      border:1px solid var(--line);
+      border-radius:var(--radius);
+      box-shadow:var(--shadow);
+      overflow:hidden;
+    }
+    .topbar{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      padding:14px 16px;
+      border-bottom:1px solid var(--line);
+      gap:10px;
+    }
+    .title{display:flex; flex-direction:column; gap:4px;}
+    .title strong{font-size:16px}
+    .title span{font-size:12px; color:var(--muted)}
+    .btns{display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end}
+    button{
+      border:1px solid var(--line);
+      background: rgba(255,255,255,.04);
+      color:var(--text);
+      border-radius:12px;
+      padding:10px 12px;
+      font-weight:800;
+      cursor:pointer;
+      transition:.15s transform, .15s background, .15s border-color;
+      user-select:none;
+      white-space:nowrap;
+    }
+    button:hover{transform: translateY(-1px); background: rgba(255,255,255,.07); border-color: rgba(255,255,255,.14);}
+    button.primary{background: var(--accent); border-color: rgba(122,162,255,.35);}
+    button.primary:hover{background: rgba(122,162,255,.28)}
+    button.danger{background: rgba(255,124,124,.12); border-color: rgba(255,124,124,.30);}
+
+    .gameArea{
+      position:relative;
+      height:520px;
+      background: radial-gradient(900px 400px at 50% 40%, rgba(255,255,255,.06), transparent 60%);
+    }
+    canvas{display:block; width:100%; height:100%;}
+    .hud{
+      position:absolute;
+      inset:12px 12px auto 12px;
+      display:flex;
+      gap:10px;
+      flex-wrap:wrap;
+      align-items:center;
+      justify-content:space-between;
+      pointer-events:none;
+    }
+    .pill{
+      display:flex;
+      gap:8px;
+      align-items:center;
+      padding:8px 10px;
+      border-radius:999px;
+      border:1px solid var(--line);
+      background: rgba(15,26,46,.55);
+      backdrop-filter: blur(6px);
+      font-size:12px;
+      color: var(--muted);
+    }
+    .pill b{color:var(--text)}
+    .note{
+      position:absolute;
+      inset:auto 16px 14px 16px;
+      color:var(--muted);
+      font-size:12px;
+      display:flex;
+      justify-content:space-between;
+      gap:12px;
+    }
+
+    .side{padding:14px 14px 10px 14px;}
+    .side h3{margin:0 0 8px 0; font-size:14px;}
+    .box{
+      border:1px solid var(--line);
+      border-radius:14px;
+      padding:12px;
+      background: rgba(0,0,0,.18);
+      margin-bottom:12px;
+    }
+    .kv{display:grid; grid-template-columns: 1fr auto; gap:8px; font-size:13px; color:var(--muted)}
+    .kv b{color:var(--text)}
+    .hr{height:1px; background: var(--line); margin:10px 0;}
+    .rankList{margin:0; padding:0; list-style:none; display:flex; flex-direction:column; gap:8px;}
+    .rankItem{
+      display:flex; align-items:center; justify-content:space-between;
+      padding:10px 10px;
+      border-radius:12px;
+      border:1px solid var(--line);
+      background: rgba(255,255,255,.03);
+      font-size:13px;
+    }
+    .rankItem .left{display:flex; align-items:center; gap:8px; color:var(--muted)}
+    .badge{
+      width:22px; height:22px; border-radius:8px;
+      display:grid; place-items:center;
+      background: rgba(122,162,255,.16);
+      border:1px solid rgba(122,162,255,.30);
+      color: var(--text);
+      font-weight:900;
+      font-size:12px;
+    }
+    .rankItem .time{font-weight:900}
+    .small{font-size:12px; color:var(--muted)}
+
+    .overlay{
+      position:fixed; inset:0;
+      display:none;
+      background: rgba(0,0,0,.55);
+      align-items:center; justify-content:center;
+      padding:16px;
+    }
+    .modal{
+      width:min(520px, 100%);
+      border-radius:18px;
+      border:1px solid var(--line);
+      background: linear-gradient(180deg, rgba(15,26,46,.94), rgba(15,26,46,.82));
+      box-shadow: var(--shadow);
+      overflow:hidden;
+    }
+    .modalHead{
+      padding:14px 16px;
+      border-bottom:1px solid var(--line);
+      display:flex; align-items:center; justify-content:space-between;
+      gap:10px;
+    }
+    .modalBody{padding:14px 16px;}
+    .row{display:flex; gap:10px; flex-wrap:wrap; align-items:center;}
+    input{
+      width:100%;
+      border:1px solid var(--line);
+      background: rgba(255,255,255,.04);
+      color:var(--text);
+      border-radius:12px;
+      padding:12px 12px;
+      font-weight:800;
+      outline:none;
+    }
+    input::placeholder{color: rgba(230,237,247,.45)}
+    .hint{margin-top:10px; font-size:12px; color:var(--muted); line-height:1.5}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <div class="topbar">
+        <div class="title">
+          <strong>🧩 미로 탈출</strong>
+          <span>제한시간 없음. 시작부터 탈출까지 걸린 시간(짧을수록 좋음)으로 랭킹!</span>
+        </div>
+        <div class="btns">
+          <button id="btnStart" class="primary">새 미로 시작 (Space)</button>
+          <button id="btnRestart">현재 미로 다시</button>
+          <button id="btnReset" class="danger">랭킹 초기화</button>
+        </div>
+      </div>
+
+      <div class="gameArea">
+        <canvas id="cv" width="1280" height="720"></canvas>
+        <div class="hud">
+          <div class="pill">기록 <b id="hudTime">0.00</b>s</div>
+          <div class="pill">이동 <b id="hudMoves">0</b></div>
+          <div class="pill">상태 <b id="hudState">대기</b></div>
+        </div>
+        <div class="note">
+          <div>조작: <b>방향키</b> / 시작: <b>Space</b></div>
+          <div id="statusText">Space로 시작!</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card side">
+      <h3>랭킹 TOP 10 (짧은 기록이 1등)</h3>
+      <div class="box">
+        <div class="kv"><span>내 최고 기록</span><b id="bestTime">-</b></div>
+        <div class="kv"><span>최근 기록</span><b id="lastTime">-</b></div>
+        <div class="hr"></div>
+        <ol class="rankList" id="rankList"></ol>
+        <div class="small" style="margin-top:10px;">※ 같은 PC/브라우저에서만 유지돼요. (서버 붙이면 반 전체 랭킹 가능)</div>
+      </div>
+
+      <div class="box">
+        <h3 style="margin:0 0 8px 0; font-size:14px;">룰</h3>
+        <div class="small" style="line-height:1.6;">
+          - <b>시작(초록)</b>에서 출발 → <b>골(노랑)</b> 도착<br/>
+          - 시간은 <b>움직이기 시작하는 순간</b>부터 측정<br/>
+          - 기록이 좋으면 닉네임을 저장해서 랭킹에 올리기
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Save modal -->
+  <div class="overlay" id="overlay">
+    <div class="modal">
+      <div class="modalHead">
+        <b>기록 저장</b>
+        <button id="btnCloseModal">닫기</button>
+      </div>
+      <div class="modalBody">
+        <div class="row">
+          <div style="flex:1 1 220px;">
+            <input id="nickname" maxlength="12" placeholder="닉네임 (예: 세영#1234)" />
+          </div>
+          <button id="btnSave" class="primary">저장</button>
+        </div>
+        <div class="hint" id="saveHint"></div>
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+
+  // ===== Ranking =====
+  const STORAGE_KEY = "maze_ranking_v1";
+  const MAX_SAVE = 50;
+
+  function loadRanking(){
+    try{
+      const raw = localStorage.getItem(STORAGE_KEY);
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    }catch(e){ return []; }
+  }
+  function saveRanking(arr){
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(arr));
+  }
+  function escapeHtml(s){
+    return String(s).replace(/[&<>"']/g, m => ({
+      "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+    }[m]));
+  }
+  function fmtTime(t){ return (Math.round(t*100)/100).toFixed(2); }
+
+  let ranking = loadRanking();
+  let lastTime = null;
+
+  const rankList = $("rankList");
+  const bestTimeEl = $("bestTime");
+  const lastTimeEl = $("lastTime");
+
+  function getBestTime(){
+    const arr = loadRanking();
+    if(arr.length === 0) return null;
+    return Math.min(...arr.map(x => x.time));
+  }
+
+  function refreshRankingUI(){
+    ranking = loadRanking().sort((a,b)=>a.time-b.time).slice(0,10);
+    rankList.innerHTML = "";
+    ranking.forEach((r, i) => {
+      const li = document.createElement("li");
+      li.className = "rankItem";
+      li.innerHTML = `
+        <div class="left">
+          <div class="badge">${i+1}</div>
+          <div>
+            <div style="font-weight:900; color: var(--text)">${escapeHtml(r.name)}</div>
+            <div class="small">${escapeHtml(r.when)} · 이동 ${r.moves}</div>
+          </div>
+        </div>
+        <div class="time">${fmtTime(r.time)}s</div>
+      `;
+      rankList.appendChild(li);
+    });
+
+    const best = getBestTime();
+    bestTimeEl.textContent = best === null ? "-" : `${fmtTime(best)}s`;
+    lastTimeEl.textContent = lastTime === null ? "-" : `${fmtTime(lastTime)}s`;
+  }
+
+  function addTimeToRanking(name, time, moves){
+    const now = new Date();
+    const when = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}-${String(now.getDate()).padStart(2,"0")} ` +
+                 `${String(now.getHours()).padStart(2,"0")}:${String(now.getMinutes()).padStart(2,"0")}`;
+
+    const arr = loadRanking();
+    arr.push({ name, time, moves, when });
+    arr.sort((a,b)=>a.time-b.time);
+    saveRanking(arr.slice(0, MAX_SAVE));
+    refreshRankingUI();
+  }
+
+  // ===== Maze generation (Perfect maze) =====
+  // Grid cells: rows x cols. Walls between cells.
+  // We'll render as tile map with walls thickness.
+  const cv = $("cv");
+  const ctx = cv.getContext("2d");
+
+  let rows = 21;   // odd feels nice
+  let cols = 31;
+
+  // Maze structure
+  // cell visited flags for generation: (rowsCells x colsCells)
+  let cellRows, cellCols;
+  let maze; // 2D tiles: 0 path, 1 wall
+
+  // Player state
+  let player = {r:1, c:1};
+  let goal = {r:rows-2, c:cols-2};
+
+  // Run state
+  let started = false;
+  let finished = false;
+  let startAt = 0;
+  let elapsed = 0;
+  let moves = 0;
+
+  const hudTime = $("hudTime");
+  const hudMoves = $("hudMoves");
+  const hudState = $("hudState");
+  const statusText = $("statusText");
+
+  const overlay = $("overlay");
+  const nickname = $("nickname");
+  const saveHint = $("saveHint");
+
+  function clamp(v,a,b){ return Math.max(a, Math.min(b,v)); }
+
+  function buildEmptyMaze(){
+    maze = Array.from({length: rows}, () => Array(cols).fill(1));
+  }
+
+  function carveMaze(){
+    // Use DFS backtracking on cell grid where actual paths are on odd indices.
+    // cell grid size:
+    cellRows = Math.floor((rows-1)/2);
+    cellCols = Math.floor((cols-1)/2);
+
+    const visited = Array.from({length: cellRows}, () => Array(cellCols).fill(false));
+
+    function cellToTile(cr, cc){
+      return { tr: cr*2 + 1, tc: cc*2 + 1 };
+    }
+
+    const stack = [];
+    const startCell = {cr:0, cc:0};
+    stack.push(startCell);
+    visited[0][0] = true;
+
+    // open start tile
+    const st = cellToTile(0,0);
+    maze[st.tr][st.tc] = 0;
+
+    while(stack.length){
+      const cur = stack[stack.length-1];
+
+      const dirs = [];
+      if(cur.cr > 0 && !visited[cur.cr-1][cur.cc]) dirs.push({dr:-1, dc:0});
+      if(cur.cr < cellRows-1 && !visited[cur.cr+1][cur.cc]) dirs.push({dr: 1, dc:0});
+      if(cur.cc > 0 && !visited[cur.cr][cur.cc-1]) dirs.push({dr:0, dc:-1});
+      if(cur.cc < cellCols-1 && !visited[cur.cr][cur.cc+1]) dirs.push({dr:0, dc: 1});
+
+      if(dirs.length === 0){
+        stack.pop();
+        continue;
+      }
+
+      const pick = dirs[Math.floor(Math.random()*dirs.length)];
+      const nr = cur.cr + pick.dr;
+      const nc = cur.cc + pick.dc;
+
+      // carve wall between
+      const a = cellToTile(cur.cr, cur.cc);
+      const b = cellToTile(nr, nc);
+      const wallR = (a.tr + b.tr)/2;
+      const wallC = (a.tc + b.tc)/2;
+
+      maze[a.tr][a.tc] = 0;
+      maze[wallR][wallC] = 0;
+      maze[b.tr][b.tc] = 0;
+
+      visited[nr][nc] = true;
+      stack.push({cr:nr, cc:nc});
+    }
+
+    // ensure end is open
+    maze[rows-2][cols-2] = 0;
+    maze[1][1] = 0;
+  }
+
+  function newMaze(){
+    // adjust rows/cols based on canvas ratio (optional)
+    // Keep odd numbers:
+    rows = 21;
+    cols = 31;
+    buildEmptyMaze();
+    carveMaze();
+
+    player = {r:1, c:1};
+    goal = {r:rows-2, c:cols-2};
+
+    started = false;
+    finished = false;
+    startAt = 0;
+    elapsed = 0;
+    moves = 0;
+
+    updateHUD();
+    statusText.textContent = "Space로 시작! (첫 이동부터 기록 시작)";
+    draw();
+  }
+
+  function restartMaze(){
+    // same maze, just reset player/time
+    player = {r:1, c:1};
+    started = false;
+    finished = false;
+    startAt = 0;
+    elapsed = 0;
+    moves = 0;
+    updateHUD();
+    statusText.textContent = "현재 미로 다시! (첫 이동부터 기록 시작)";
+    draw();
+  }
+
+  function updateHUD(){
+    hudTime.textContent = fmtTime(elapsed);
+    hudMoves.textContent = String(moves);
+    hudState.textContent = finished ? "완료" : (started ? "진행" : "대기");
+  }
+
+  function isWall(r,c){
+    if(r<0 || c<0 || r>=rows || c>=cols) return true;
+    return maze[r][c] === 1;
+  }
+
+  function movePlayer(dr, dc){
+    if(finished) return;
+
+    // start timer on first move
+    if(!started){
+      started = true;
+      startAt = performance.now();
+      statusText.textContent = "탈출 중…";
+    }
+
+    const nr = player.r + dr;
+    const nc = player.c + dc;
+    if(isWall(nr,nc)) return;
+
+    player.r = nr;
+    player.c = nc;
+    moves++;
+
+    if(player.r === goal.r && player.c === goal.c){
+      finished = true;
+      // finalize time
+      elapsed = (performance.now() - startAt) / 1000;
+      updateHUD();
+      onFinish();
+      return;
+    }
+    draw();
+  }
+
+  function onFinish(){
+    statusText.textContent = "클리어! 기록 저장해보자 👇";
+    lastTime = elapsed;
+    refreshRankingUI();
+
+    saveHint.textContent = `이번 기록: ${fmtTime(elapsed)}초 / 이동 ${moves}회. 닉네임 입력 후 저장!`;
+    nickname.value = "";
+    overlay.style.display = "flex";
+    nickname.focus();
+  }
+
+  // ===== Rendering =====
+  function draw(){
+    ctx.clearRect(0,0,cv.width,cv.height);
+
+    // compute tile size (fit with margins)
+    const pad = 40;
+    const availW = cv.width - pad*2;
+    const availH = cv.height - pad*2;
+    const tile = Math.floor(Math.min(availW/cols, availH/rows));
+    const mapW = tile * cols;
+    const mapH = tile * rows;
+    const ox = Math.floor((cv.width - mapW)/2);
+    const oy = Math.floor((cv.height - mapH)/2);
+
+    // background dots
+    ctx.save();
+    ctx.globalAlpha = 0.08;
+    for(let y=50;y<cv.height;y+=90){
+      for(let x=50;x<cv.width;x+=90){
+        ctx.beginPath(); ctx.arc(x,y,2,0,Math.PI*2);
+        ctx.fillStyle="#fff"; ctx.fill();
+      }
+    }
+    ctx.restore();
+
+    // draw walls
+    ctx.save();
+    for(let r=0;r<rows;r++){
+      for(let c=0;c<cols;c++){
+        if(maze[r][c] === 1){
+          ctx.fillStyle = "rgba(255,255,255,.10)";
+          ctx.fillRect(ox + c*tile, oy + r*tile, tile, tile);
+        }
+      }
+    }
+    ctx.restore();
+
+    // start / goal
+    // start
+    ctx.save();
+    ctx.fillStyle = "rgba(124,255,178,.22)";
+    ctx.fillRect(ox + 1*tile, oy + 1*tile, tile, tile);
+    // goal
+    ctx.fillStyle = "rgba(255,225,122,.22)";
+    ctx.fillRect(ox + goal.c*tile, oy + goal.r*tile, tile, tile);
+    ctx.restore();
+
+    // player (small red dot)
+    ctx.save();
+    const px = ox + player.c*tile + tile/2;
+    const py = oy + player.r*tile + tile/2;
+    const pr = Math.max(6, tile*0.22);
+
+    ctx.beginPath();
+    ctx.arc(px, py, pr, 0, Math.PI*2);
+    ctx.fillStyle = "rgba(255,70,70,.95)";
+    ctx.fill();
+    ctx.lineWidth = Math.max(2, tile*0.06);
+    ctx.strokeStyle = "rgba(255,255,255,.22)";
+    ctx.stroke();
+    ctx.restore();
+
+    // outline
+    ctx.save();
+    ctx.strokeStyle = "rgba(255,255,255,.10)";
+    ctx.lineWidth = 6;
+    ctx.strokeRect(ox-3, oy-3, mapW+6, mapH+6);
+    ctx.restore();
+  }
+
+  // ===== Loop =====
+  function loop(){
+    if(started && !finished){
+      elapsed = (performance.now() - startAt)/1000;
+      updateHUD();
+    }
+    requestAnimationFrame(loop);
+  }
+
+  // ===== Controls =====
+  window.addEventListener("keydown", (e) => {
+    if(e.code === "Space"){
+      e.preventDefault();
+      if(overlay.style.display === "flex") return;
+      // new start = new maze
+      newMaze();
+      return;
+    }
+    if(e.code === "Escape"){
+      if(overlay.style.display === "flex") overlay.style.display = "none";
+      return;
+    }
+    if(overlay.style.display === "flex") return;
+
+    if(e.code === "ArrowUp") { e.preventDefault(); movePlayer(-1,0); }
+    if(e.code === "ArrowDown") { e.preventDefault(); movePlayer(1,0); }
+    if(e.code === "ArrowLeft") { e.preventDefault(); movePlayer(0,-1); }
+    if(e.code === "ArrowRight") { e.preventDefault(); movePlayer(0,1); }
+  });
+
+  $("btnStart").addEventListener("click", () => newMaze());
+  $("btnRestart").addEventListener("click", () => restartMaze());
+  $("btnReset").addEventListener("click", () => {
+    if(confirm("랭킹을 초기화할까요? (되돌릴 수 없음)")){
+      localStorage.removeItem(STORAGE_KEY);
+      ranking = [];
+      lastTime = null;
+      refreshRankingUI();
+    }
+  });
+
+  $("btnCloseModal").addEventListener("click", () => overlay.style.display = "none");
+  overlay.addEventListener("click", (e) => {
+    if(e.target === overlay) overlay.style.display = "none";
+  });
+
+  $("btnSave").addEventListener("click", () => {
+    if(!finished){
+      saveHint.textContent = "저장할 기록이 없어요. 먼저 클리어해줘!";
+      return;
+    }
+    const name = nickname.value.trim();
+    if(name.length < 2){
+      saveHint.textContent = "닉네임은 2글자 이상으로 입력해줘!";
+      nickname.focus();
+      return;
+    }
+    addTimeToRanking(name, elapsed, moves);
+    overlay.style.display = "none";
+    statusText.textContent = "저장 완료! Space로 새 미로 시작 가능";
+  });
+
+  // init
+  refreshRankingUI();
+  newMaze();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
